@@ -7,10 +7,16 @@ import type { AppUser, Project, Step } from '../src/model';
 import { runReminderCycle, type Deps } from './run';
 import { createSender, processUpdates, telegramHttp, type LinkStore, type TgUpdate } from './telegram';
 import { sendPush, withoutTokens } from './push';
+import { describeError, parseServiceAccount } from './safe';
+
+// Public repo => public logs: on any failure print only the error class and code, never message or stack.
+const fail = (e: unknown) => { console.error(`worker failed: ${describeError(e)}`); process.exit(1); };
+process.on('uncaughtException', fail);
+process.on('unhandledRejection', fail);
 
 const required = (k: string): string => { const v = process.env[k]; if (!v) throw new Error(`Missing env ${k}`); return v; };
 const token = required('TELEGRAM_BOT_TOKEN');
-initializeApp({ credential: cert(JSON.parse(required('FIREBASE_SERVICE_ACCOUNT'))) });
+initializeApp({ credential: cert(parseServiceAccount(required('FIREBASE_SERVICE_ACCOUNT'))) });
 const db = getFirestore();
 const messaging = getMessaging();
 const toDate = (v: unknown): Date => (v instanceof Timestamp ? v.toDate() : new Date(v as string));
