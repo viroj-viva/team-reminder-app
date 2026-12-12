@@ -71,7 +71,7 @@ function Authed({ user }: { user: AppUser }) {
         {loaded && units.length === 0 && (
           <div className="card">
             <p>ยังไม่มีหน่วยงานในระบบ (ตั้งค่าครั้งแรก)</p>
-            <button className="btn primary" onClick={() => void seedUnits(db)}>สร้างหน่วยงาน 19 หน่วย</button>
+            <button className="btn primary" onClick={() => void seedUnits(db)}>สร้างหน่วยงาน 18 หน่วย</button>
           </div>
         )}
         <AdminOverview projects={projects} stepsByProject={stepsByProject} units={units}
