@@ -10,11 +10,11 @@ const units = buildUnits();
 describe('unitNameError', () => {
   it.each([
     ['', 'ชื่อห้ามว่าง'], ['   ', 'ชื่อห้ามว่าง'], ['x'.repeat(41), 'ยาวเกิน'],
-    ['ctev', 'ชื่อนี้อยู่แล้ว'], ['ฝ่ายขาย', 'ชื่อนี้อยู่แล้ว'],
+    ['ctev', 'ชื่อนี้อยู่แล้ว'], ['regulatory affairs team', 'ชื่อนี้อยู่แล้ว'],
   ])('rejects %j', (name, part) => expect(unitNameError(name, 'branch-02', units)).toContain(part));
   it('allows a new name and keeping a unit\'s own name', () => {
     expect(unitNameError('CTEX', 'branch-01', units)).toBeNull();
-    expect(unitNameError('CTEV', 'branch-01', units)).toBeNull();
+    expect(unitNameError('CCBR', 'branch-01', units)).toBeNull();
   });
 });
 
@@ -44,7 +44,7 @@ describe('UnitsManager', () => {
 
   it('save is disabled when nothing changed', () => {
     render(<UnitsManager units={units} onRename={() => {}} />);
-    const form = screen.getByLabelText('ชื่อหน่วย sales').closest('form')!;
+    const form = screen.getByLabelText('ชื่อหน่วย registration').closest('form')!;
     expect((within(form).getByRole('button', { name: 'บันทึก' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

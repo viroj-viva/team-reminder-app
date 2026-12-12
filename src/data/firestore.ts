@@ -4,7 +4,7 @@ import {
 } from 'firebase/firestore';
 import type { AppUser, Invite, Project, Step, StepLog, Unit } from '../model';
 import type { StepWrite } from './steps';
-import { buildUnits } from '../units';
+import { buildUnits, sortUnits } from '../units';
 
 const toDate = (v: unknown): Date => (v instanceof Timestamp ? v.toDate() : new Date(v as string));
 
@@ -87,7 +87,6 @@ export async function renameUnit(db: Firestore, unitId: string, name: string): P
 }
 
 export async function loadUnits(db: Firestore): Promise<Unit[]> {
-  return (await getDocs(collection(db, 'units'))).docs
-    .map((d) => ({ id: d.id, name: d.data().name, kind: d.data().kind }) as Unit)
-    .sort((a, b) => a.id.localeCompare(b.id));
+  return sortUnits((await getDocs(collection(db, 'units'))).docs
+    .map((d) => ({ id: d.id, name: d.data().name, kind: d.data().kind }) as Unit));
 }

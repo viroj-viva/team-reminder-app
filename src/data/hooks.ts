@@ -5,6 +5,7 @@ import type { AppUser, Project, Step, StepLog, Unit } from '../model';
 import {
   createProjectDoc, createStepDoc, logsQuery, projectsQuery, saveStepWrite, stepsQuery, toLog, toProject, toStep,
 } from './firestore';
+import { sortUnits } from '../units';
 import { applyStatusChange, type StepsApi } from './steps';
 import type { StepStatus } from '../model';
 
@@ -18,7 +19,7 @@ export function useUnits(): { units: Unit[]; loaded: boolean } {
   const [state, setState] = useState<{ units: Unit[]; loaded: boolean }>({ units: [], loaded: false });
   useEffect(() => onSnapshot(collection(db, 'units'), (s) => setState({
     loaded: true,
-    units: s.docs.map((d) => ({ id: d.id, name: d.data().name, kind: d.data().kind }) as Unit).sort((a, b) => a.id.localeCompare(b.id)),
+    units: sortUnits(s.docs.map((d) => ({ id: d.id, name: d.data().name, kind: d.data().kind }) as Unit)),
   })), []);
   return state;
 }
