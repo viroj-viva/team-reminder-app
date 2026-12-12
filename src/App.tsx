@@ -3,7 +3,7 @@ import type { AppUser, Project } from './model';
 import { db } from './firebase';
 import { logOut, useAuth } from './auth/firebaseAuth';
 import { SignIn } from './auth/SignIn';
-import { createInviteDoc, renameUnit, seedUnits } from './data/firestore';
+import { createInviteDoc, createLinkCodeDoc, renameUnit, seedUnits } from './data/firestore';
 import { createProjectDoc, useFirestoreSteps, useLogsByStep, useProjects, useStepsByProject, useUnits } from './data/hooks';
 import { MemberHome } from './screens/MemberHome';
 import { ProjectDetail } from './screens/ProjectDetail';
@@ -13,9 +13,10 @@ import { AdminProject } from './screens/AdminProject';
 import { AssignProject } from './screens/AssignProject';
 import { InviteMember } from './screens/InviteMember';
 import { UnitsManager } from './screens/UnitsManager';
+import { TelegramLink } from './screens/TelegramLink';
 
 type View = { name: 'home' } | { name: 'project'; id: string } | { name: 'new-micro' }
-  | { name: 'admin-project'; id: string } | { name: 'assign' } | { name: 'invite' } | { name: 'units' };
+  | { name: 'admin-project'; id: string } | { name: 'assign' } | { name: 'invite' } | { name: 'units' } | { name: 'telegram' };
 
 const newId = () => crypto.randomUUID();
 
@@ -63,6 +64,10 @@ function Authed({ user }: { user: AppUser }) {
         home();
       }} />;
     }
+    if (view.name === 'telegram') {
+      return <TelegramLink linked={user.telegramChatId !== undefined} botUsername={import.meta.env.VITE_TELEGRAM_BOT || undefined}
+        onCreateCode={() => createLinkCodeDoc(db, user.uid)} />;
+    }
     if (view.name === 'units') {
       return <UnitsManager units={units} onRename={(id, name) => renameUnit(db, id, name)} />;
     }
@@ -91,7 +96,12 @@ function Authed({ user }: { user: AppUser }) {
     <>
       <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
         <span className="muted" style={{ fontSize: 13 }}>{user.email}{isAdmin ? ' · Admin' : ''}</span>
-        <button className="btn" onClick={() => void logOut()}>ออกจากระบบ</button>
+        <span className="row">
+          <button className="btn" onClick={() => setView({ name: 'telegram' })}>
+            {user.telegramChatId !== undefined ? 'Telegram ✓' : 'เชื่อม Telegram'}
+          </button>
+          <button className="btn" onClick={() => void logOut()}>ออกจากระบบ</button>
+        </span>
       </div>
       {notice && <p role="status" className="card">{notice}</p>}
       {view.name !== 'home' && !['project', 'admin-project'].includes(view.name) && (

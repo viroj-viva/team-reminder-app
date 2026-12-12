@@ -71,6 +71,16 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Everything else (link codes, sent-reminder log, ...) is server-only.
+    // Telegram link codes: a signed-in user may create a code for themself only (8 chars, expires within
+    // ~1 hour). No client read, overwrite or delete; the worker uses the Admin SDK and consumes them.
+    match /linkCodes/{code} {
+      allow create: if hasUser() && code.size() == 8
+        && request.resource.data.keys().hasOnly(['uid', 'expiresAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.expiresAt is number
+        && request.resource.data.expiresAt <= request.time.toMillis() + 3900000;
+    }
+
+    // Everything else (sent-reminder log, ...) is server-only.
   }
 }

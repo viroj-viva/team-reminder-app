@@ -2,9 +2,9 @@
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, getDocs, setDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import {
-  createInviteDoc, createProjectDoc, createStepDoc, logsQuery, projectsQuery, renameUnit, saveStepWrite, seedUnits,
+  createInviteDoc, createLinkCodeDoc, createProjectDoc, createStepDoc, logsQuery, projectsQuery, renameUnit, saveStepWrite, seedUnits,
   stepsCollection, stepsQuery, toLog, toProject, toStep,
 } from '../src/data/firestore';
 import { applyStatusChange } from '../src/data/steps';
@@ -97,5 +97,15 @@ describe('app data layer vs rules', () => {
     await assertFails(renameUnit(ctx(memberA), 'branch-01', 'HACK'));
     const mine = await assertSucceeds(getDocs(projectsQuery(ctx(memberA), memberA)));
     expect(mine.docs.some((x) => toProject(x.id, x.data()).unitId === 'branch-01')).toBe(true);
+  });
+
+  it('a member gets a link code that is stored for their own uid only', async () => {
+    const code = await assertSucceeds(createLinkCodeDoc(ctx(memberA), 'mA'));
+    expect(code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+    await env.withSecurityRulesDisabled(async (c) => {
+      const snap = await getDoc(doc(c.firestore(), 'linkCodes', code));
+      expect(snap.data()?.uid).toBe('mA');
+    });
+    await assertFails(createLinkCodeDoc(ctx(memberA), 'mB'));
   });
 });

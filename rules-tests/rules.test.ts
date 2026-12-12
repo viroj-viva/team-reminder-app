@@ -163,3 +163,31 @@ describe('users and invites', () => {
     await assertFails(setDoc(doc(as.newUser('nobody@example.com'), 'users/newbie'), { uid: 'newbie', email: 'nobody@example.com', role: 'member', unitId: 'sales' }));
   });
 });
+
+describe('Telegram link codes', () => {
+  const soon = () => Date.now() + 60 * 60_000;
+  const code = (over: object = {}) => ({ uid: 'memberA', expiresAt: soon(), ...over });
+
+  it('a signed-in user creates a code for themself, Admin included', async () => {
+    await assertSucceeds(setDoc(doc(as.a(), 'linkCodes/ABCDEFGH'), code()));
+    await assertSucceeds(setDoc(doc(as.admin(), 'linkCodes/JKLMNPQR'), code({ uid: 'admin' })));
+  });
+  it('rejects a code for someone else, with extra fields, a wrong id length, or a far-future expiry', async () => {
+    await assertFails(setDoc(doc(as.a(), 'linkCodes/BCDEFGHJ'), code({ uid: 'memberB' })));
+    await assertFails(setDoc(doc(as.a(), 'linkCodes/CDEFGHJK'), code({ role: 'admin' })));
+    await assertFails(setDoc(doc(as.a(), 'linkCodes/SHORT'), code()));
+    await assertFails(setDoc(doc(as.a(), 'linkCodes/DEFGHJKL'), code({ expiresAt: Date.now() + 24 * 3600_000 })));
+    await assertFails(setDoc(doc(as.a(), 'linkCodes/EFGHJKLM'), code({ expiresAt: 'soon' })));
+  });
+  it('rejects signed-out users and people with no profile', async () => {
+    await assertFails(setDoc(doc(as.anon(), 'linkCodes/FGHJKLMN'), code()));
+    await assertFails(setDoc(doc(env.authenticatedContext('ghost', { email: 'g@example.com' }).firestore(), 'linkCodes/GHJKLMNP'), code({ uid: 'ghost' })));
+  });
+  it('nobody can read, overwrite or delete a code from the app (the worker uses the Admin SDK)', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => { await setDoc(doc(ctx.firestore(), 'linkCodes/HJKLMNPQ'), code({ uid: 'memberB' })); });
+    await assertFails(getDoc(doc(as.b(), 'linkCodes/HJKLMNPQ')));
+    await assertFails(setDoc(doc(as.a(), 'linkCodes/HJKLMNPQ'), code()));
+    await assertFails(deleteDoc(doc(as.b(), 'linkCodes/HJKLMNPQ')));
+    await assertFails(getDoc(doc(as.admin(), 'linkCodes/HJKLMNPQ')));
+  });
+});

@@ -5,6 +5,7 @@ import {
 import type { AppUser, Invite, Project, Step, StepLog, Unit } from '../model';
 import type { StepWrite } from './steps';
 import { buildUnits, sortUnits } from '../units';
+import { generateLinkCode, LINK_TTL_MS } from '../logic/linkCode';
 
 const toDate = (v: unknown): Date => (v instanceof Timestamp ? v.toDate() : new Date(v as string));
 
@@ -90,3 +91,14 @@ export async function loadUnits(db: Firestore): Promise<Unit[]> {
   return sortUnits((await getDocs(collection(db, 'units'))).docs
     .map((d) => ({ id: d.id, name: d.data().name, kind: d.data().kind }) as Unit));
 }
+
+/** The member asks for a one-time Telegram link code; the worker consumes it when the bot receives it. */
+export async function createLinkCodeDoc(
+  db: Firestore, uid: string, now: Date = new Date(), rand: () => number = secureRandom,
+): Promise<string> {
+  const code = generateLinkCode(rand);
+  await setDoc(doc(db, 'linkCodes', code), { uid, expiresAt: now.getTime() + LINK_TTL_MS });
+  return code;
+}
+
+const secureRandom = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;

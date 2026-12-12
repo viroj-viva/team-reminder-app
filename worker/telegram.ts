@@ -1,3 +1,5 @@
+import { generateLinkCode, LINK_TTL_MS } from '../src/logic/linkCode';
+
 export interface LinkStore {
   put(code: string, rec: { uid: string; expiresAt: number }): Promise<void>;
   /** Returns the record and deletes it (single use), or null. */
@@ -7,13 +9,12 @@ export interface LinkStore {
 
 export interface TgUpdate { update_id: number; message?: { chat: { id: number }; text?: string } }
 
-export const LINK_TTL_MS = 15 * 60_000;
-const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export { LINK_TTL_MS };
 
 export async function createLinkCode(
   uid: string, store: LinkStore, now: Date, rand: () => number = Math.random,
 ): Promise<string> {
-  const code = Array.from({ length: 8 }, () => ALPHABET[Math.floor(rand() * ALPHABET.length)]).join('');
+  const code = generateLinkCode(rand);
   await store.put(code, { uid, expiresAt: now.getTime() + LINK_TTL_MS });
   return code;
 }
