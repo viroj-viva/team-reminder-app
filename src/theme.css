@@ -6,3 +6,31 @@
 body{margin:0;background:var(--bg);color:var(--text);font-family:'Noto Sans Thai',system-ui,sans-serif}
 .num{font-family:'Orbitron',sans-serif}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- components ---------- */
+button{font:inherit;color:inherit}
+.card{background:var(--panel);border:1px solid #0F3A52;border-radius:14px;padding:14px;margin:10px 0}
+.row{display:flex;align-items:center;gap:12px}
+.muted{color:var(--muted)}
+.btn{background:transparent;border:1px solid var(--accent);color:var(--accent);border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+.btn.primary{background:var(--accent);color:#04202B;font-weight:600}
+.field{display:block;margin:10px 0}
+.field input,.field textarea,.field select{width:100%;min-height:44px;background:#06101A;color:var(--text);border:1px solid #14506E;border-radius:10px;padding:8px 10px;font:inherit}
+.err{color:var(--warning)}
+.ring-track{stroke:var(--track)}
+.ring-bar{stroke:var(--accent);transition:stroke-dashoffset .6s ease;filter:drop-shadow(0 0 4px var(--accent))}
+.ring.done .ring-bar{stroke:var(--ok)}
+.pick{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.pick button{border:1px solid #14506E;background:#06101A;border-radius:999px;padding:8px 12px;min-height:44px;cursor:pointer}
+.pick button[aria-pressed=true]{border-color:var(--accent);background:#0A2A3A;box-shadow:0 0 8px #22D3EE55}
+.step{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #0F2A3C}
+.tick{width:44px;height:44px;border-radius:50%;border:2px solid var(--accent);background:transparent;color:var(--ok);font-size:20px;cursor:pointer}
+.step.is-done .tick{border-color:var(--ok);background:#0B3A2C}
+.step.pop .tick{animation:pop .5s ease-out}
+.step.pop{animation:flash .8s ease-out}
+@keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.25);box-shadow:0 0 18px var(--ok)}100%{transform:scale(1)}}
+@keyframes flash{0%{background:#34D39933}100%{background:transparent}}
+.badge{font-size:12px;border:1px solid currentColor;border-radius:999px;padding:2px 8px}
+.badge.late{color:var(--warning)}.badge.done{color:var(--ok)}.badge.on_track{color:var(--accent)}
+table.times{width:100%;border-collapse:collapse}
+table.times th,table.times td{text-align:left;padding:8px 6px;border-bottom:1px solid #0F2A3C;font-size:14px}
