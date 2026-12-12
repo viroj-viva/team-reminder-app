@@ -36,3 +36,26 @@ export interface StepLog {
   at: Date;
   by: string;
 }
+
+export interface Unit {
+  id: string;
+  name: string;
+  kind: 'sales' | 'registration' | 'branch';
+}
+
+export interface AppUser {
+  uid: string;
+  email: string;
+  role: 'admin' | 'member';
+  /** Exactly one unit for a member; null for an Admin. */
+  unitId: string | null;
+  telegramChatId?: number;
+  fcmTokens?: string[];
+}
+
+/** Stored at invites/{emailLower}. */
+export interface Invite {
+  emailLower: string;
+  unitId: string | null;
+  role: 'admin' | 'member';
+}

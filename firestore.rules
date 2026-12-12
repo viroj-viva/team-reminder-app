@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function userDoc() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function hasUser() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function isAdmin() { return hasUser() && userDoc().role == 'admin'; }
+    function isMember() { return hasUser() && userDoc().role == 'member'; }
+    function myUnit() { return userDoc().unitId; }
+    function inMyUnit(unitId) { return isMember() && unitId == myUnit(); }
+    function emailLower() { return request.auth.token.email.lower(); }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /units/{unitId} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    match /invites/{emailKey} {
+      allow read, delete: if isAdmin() || (signedIn() && emailKey == emailLower());
+      allow create, update: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && uid == request.auth.uid);
+      // First sign-in: create own profile exactly as the invite says.
+      allow create: if signedIn() && uid == request.auth.uid
+        && exists(/databases/$(database)/documents/invites/$(emailLower()))
+        && request.resource.data.role == get(/databases/$(database)/documents/invites/$(emailLower())).data.role
+        && request.resource.data.unitId == get(/databases/$(database)/documents/invites/$(emailLower())).data.unitId
+        && request.resource.data.email.lower() == emailLower();
+      // A member may only change their own push tokens; an Admin may change anything (role, unit).
+      allow update: if isAdmin()
+        || (signedIn() && uid == request.auth.uid && changed().hasOnly(['fcmTokens']));
+      allow delete: if isAdmin();
+    }
+
+    match /projects/{projectId} {
+      allow read: if isAdmin() || inMyUnit(resource.data.unitId);
+      allow create: if isAdmin()
+        || (isMember() && request.resource.data.kind == 'micro'
+            && request.resource.data.unitId == myUnit()
+            && request.resource.data.createdBy == request.auth.uid);
+      allow update: if isAdmin()
+        || (inMyUnit(resource.data.unitId)
+            && ((resource.data.kind == 'assigned' && changed().hasOnly(['details']))
+                || (resource.data.kind == 'micro' && changed().hasOnly(['title', 'details', 'dueAt']))));
+      allow delete: if isAdmin() || (inMyUnit(resource.data.unitId) && resource.data.kind == 'micro');
+
+      match /steps/{stepId} {
+        function parentUnit() { return get(/databases/$(database)/documents/projects/$(projectId)).data.unitId; }
+        allow read: if isAdmin() || inMyUnit(resource.data.unitId);
+        allow create: if isAdmin()
+          || (inMyUnit(request.resource.data.unitId) && parentUnit() == myUnit()
+              && request.resource.data.projectId == projectId);
+        allow update: if isAdmin()
+          || (inMyUnit(resource.data.unitId) && request.resource.data.unitId == resource.data.unitId
+              && request.resource.data.projectId == resource.data.projectId);
+        allow delete: if isAdmin() || inMyUnit(resource.data.unitId);
+      }
+    }
+
+    // Append-only history of step status changes.
+    match /stepLogs/{logId} {
+      allow read: if isAdmin() || inMyUnit(resource.data.unitId);
+      allow create: if signedIn() && request.resource.data.by == request.auth.uid
+        && (isAdmin()
+            || (inMyUnit(request.resource.data.unitId)
+                && get(/databases/$(database)/documents/projects/$(request.resource.data.projectId)/steps/$(request.resource.data.stepId)).data.unitId == myUnit()));
+      allow update, delete: if false;
+    }
+
+    // Everything else (link codes, sent-reminder log, ...) is server-only.
+  }
+}
