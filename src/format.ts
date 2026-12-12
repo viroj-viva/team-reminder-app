@@ -29,6 +29,6 @@ export const STATUS_LABEL = {
 } as const;
 
 /** Glyph so status never relies on colour alone. */
-export const STATUS_GLYPH = { not_started: '○', in_progress: '◐', waiting_abroad: '⏳', done: '✓' } as const;
+export const STATUS_GLYPH = { not_started: '○', in_progress: '▶', waiting_abroad: '⏳', done: '✓' } as const;
 
 export const PROJECT_STATUS_LABEL = { done: 'เสร็จแล้ว', late: 'ล่าช้า', on_track: 'ตามแผน' } as const;
