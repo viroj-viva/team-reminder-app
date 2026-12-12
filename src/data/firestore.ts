@@ -1,5 +1,5 @@
 import {
-  collection, doc, getDocs, query, setDoc, Timestamp, where, writeBatch,
+  collection, doc, getDocs, query, setDoc, Timestamp, updateDoc, where, writeBatch,
   type DocumentData, type Firestore, type Query,
 } from 'firebase/firestore';
 import type { AppUser, Invite, Project, Step, StepLog, Unit } from '../model';
@@ -79,6 +79,11 @@ export async function seedUnits(db: Firestore): Promise<void> {
   const batch = writeBatch(db);
   for (const u of buildUnits()) batch.set(doc(db, 'units', u.id), { name: u.name, kind: u.kind }, { merge: true });
   await batch.commit();
+}
+
+/** Admin renames a unit. The id never changes, so projects, users and invites keep pointing at it. */
+export async function renameUnit(db: Firestore, unitId: string, name: string): Promise<void> {
+  await updateDoc(doc(db, 'units', unitId), { name });
 }
 
 export async function loadUnits(db: Firestore): Promise<Unit[]> {

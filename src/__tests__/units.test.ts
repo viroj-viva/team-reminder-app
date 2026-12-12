@@ -11,4 +11,11 @@ describe('buildUnits', () => {
     expect(units.filter((u) => u.kind === 'branch')).toHaveLength(17);
     expect(units.map((u) => u.id)).toEqual(expect.arrayContaining(['sales', 'registration', 'branch-01', 'branch-17']));
   });
+  it('branch units are named with the 17 real 4-character codes', () => {
+    const names = units.filter((u) => u.kind === 'branch').map((u) => u.name);
+    expect(names).toHaveLength(17);
+    expect(new Set(names).size).toBe(17);
+    for (const n of names) expect(n).toMatch(/^[A-Z0-9]{4}$/);
+    expect(names).toEqual(expect.arrayContaining(['CTEV', 'THE9', 'SV33', 'VICT']));
+  });
 });

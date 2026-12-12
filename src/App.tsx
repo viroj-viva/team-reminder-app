@@ -3,7 +3,7 @@ import type { AppUser, Project } from './model';
 import { db } from './firebase';
 import { logOut, useAuth } from './auth/firebaseAuth';
 import { SignIn } from './auth/SignIn';
-import { createInviteDoc, seedUnits } from './data/firestore';
+import { createInviteDoc, renameUnit, seedUnits } from './data/firestore';
 import { createProjectDoc, useFirestoreSteps, useLogsByStep, useProjects, useStepsByProject, useUnits } from './data/hooks';
 import { MemberHome } from './screens/MemberHome';
 import { ProjectDetail } from './screens/ProjectDetail';
@@ -12,9 +12,10 @@ import { AdminOverview } from './screens/AdminOverview';
 import { AdminProject } from './screens/AdminProject';
 import { AssignProject } from './screens/AssignProject';
 import { InviteMember } from './screens/InviteMember';
+import { UnitsManager } from './screens/UnitsManager';
 
 type View = { name: 'home' } | { name: 'project'; id: string } | { name: 'new-micro' }
-  | { name: 'admin-project'; id: string } | { name: 'assign' } | { name: 'invite' };
+  | { name: 'admin-project'; id: string } | { name: 'assign' } | { name: 'invite' } | { name: 'units' };
 
 const newId = () => crypto.randomUUID();
 
@@ -62,6 +63,9 @@ function Authed({ user }: { user: AppUser }) {
         home();
       }} />;
     }
+    if (view.name === 'units') {
+      return <UnitsManager units={units} onRename={(id, name) => renameUnit(db, id, name)} />;
+    }
     if (isAdmin) {
       return <>
         {loaded && units.length === 0 && (
@@ -75,6 +79,7 @@ function Authed({ user }: { user: AppUser }) {
         <div className="row">
           <button className="btn" onClick={() => setView({ name: 'assign' })}>+ มอบหมายงาน</button>
           <button className="btn" onClick={() => setView({ name: 'invite' })}>+ เชิญสมาชิก</button>
+          <button className="btn" onClick={() => setView({ name: 'units' })}>จัดการหน่วยงาน</button>
         </div>
       </>;
     }

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, getDocs, setDoc } from 'firebase/firestore';
 import {
-  createInviteDoc, createProjectDoc, createStepDoc, logsQuery, projectsQuery, saveStepWrite, seedUnits,
+  createInviteDoc, createProjectDoc, createStepDoc, logsQuery, projectsQuery, renameUnit, saveStepWrite, seedUnits,
   stepsCollection, stepsQuery, toLog, toProject, toStep,
 } from '../src/data/firestore';
 import { applyStatusChange } from '../src/data/steps';
@@ -90,5 +90,12 @@ describe('app data layer vs rules', () => {
     await assertFails(createInviteDoc(ctx(memberA), { emailLower: 'q@x.com', unitId: 'sales', role: 'member' }));
     await assertSucceeds(seedUnits(ctx(admin)));
     await assertFails(seedUnits(ctx(memberA)));
+  });
+
+  it('only Admin can rename a unit, and the project that points at it is untouched', async () => {
+    await assertSucceeds(renameUnit(ctx(admin), 'branch-01', 'CTEX'));
+    await assertFails(renameUnit(ctx(memberA), 'branch-01', 'HACK'));
+    const mine = await assertSucceeds(getDocs(projectsQuery(ctx(memberA), memberA)));
+    expect(mine.docs.some((x) => toProject(x.id, x.data()).unitId === 'branch-01')).toBe(true);
   });
 });
