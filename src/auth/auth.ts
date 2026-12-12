@@ -20,24 +20,35 @@ export function userFromInvite(invite: Invite, uid: string): AppUser {
 }
 
 export interface AuthDeps {
+  createAuthUser(email: string, password: string): Promise<string>; // returns uid; signs the new user in
+  /** Reads invites/{emailLower}. Firestore rules only allow this once signed in, so it runs after sign-up. */
   getInvite(emailLower: string): Promise<Invite | null>;
-  createAuthUser(email: string, password: string): Promise<string>; // returns uid
+  /** Removes the account that was just created (used when there is no invite or saving the profile fails). */
+  deleteAuthUser(): Promise<void>;
   saveUser(user: AppUser): Promise<void>;
   deleteInvite(emailLower: string): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
 }
 
-/** Email is matched case-insensitively. No invite → rejected before any account is created. */
+/**
+ * Email is matched case-insensitively. Because the invite can only be read when signed in, the account is created
+ * first and removed again if there is no invite, so an uninvited person ends up with no account.
+ */
 export async function acceptInvite(deps: AuthDeps, email: string, password: string): Promise<AppUser> {
   const emailLower = normalizeEmail(email);
-  const invite = await deps.getInvite(emailLower);
-  if (!invite) throw new Error('ไม่พบคำเชิญสำหรับอีเมลนี้');
   if (password.length < 8) throw new Error('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร');
   const uid = await deps.createAuthUser(emailLower, password);
-  const user = userFromInvite(invite, uid);
-  await deps.saveUser(user);
-  await deps.deleteInvite(emailLower);
-  return user;
+  try {
+    const invite = await deps.getInvite(emailLower);
+    if (!invite) throw new Error('ไม่พบคำเชิญสำหรับอีเมลนี้');
+    const user = userFromInvite(invite, uid);
+    await deps.saveUser(user);
+    await deps.deleteInvite(emailLower);
+    return user;
+  } catch (e) {
+    await deps.deleteAuthUser().catch(() => {});
+    throw e;
+  }
 }
 
 export const sendReset = (deps: AuthDeps, email: string): Promise<void> => deps.sendPasswordReset(normalizeEmail(email));

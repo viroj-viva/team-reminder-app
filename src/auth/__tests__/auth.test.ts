@@ -3,7 +3,7 @@ import { acceptInvite, buildInvite, normalizeEmail, sendReset, type AuthDeps } f
 import type { Invite } from '../../model';
 
 const deps = (invite: Invite | null): AuthDeps & Record<string, ReturnType<typeof vi.fn>> => ({
-  getInvite: vi.fn(async () => invite), createAuthUser: vi.fn(async () => 'uid1'),
+  getInvite: vi.fn(async () => invite), createAuthUser: vi.fn(async () => 'uid1'), deleteAuthUser: vi.fn(async () => {}),
   saveUser: vi.fn(async () => {}), deleteInvite: vi.fn(async () => {}), sendPasswordReset: vi.fn(async () => {}),
 }) as never;
 
@@ -19,10 +19,19 @@ describe('auth', () => {
     expect(d.deleteInvite).toHaveBeenCalledWith('somchai@petloverscentre.com');
   });
 
-  it('no invite → rejected and no account is created', async () => {
+  it('no invite → rejected, the new account is removed and no profile is saved', async () => {
     const d = deps(null);
     await expect(acceptInvite(d, 'x@y.com', 'password123')).rejects.toThrow('ไม่พบคำเชิญ');
-    expect(d.createAuthUser).not.toHaveBeenCalled();
+    expect(d.deleteAuthUser).toHaveBeenCalledTimes(1);
+    expect(d.saveUser).not.toHaveBeenCalled();
+  });
+
+  it('if saving the profile fails the account is removed and the invite is kept', async () => {
+    const d = deps({ emailLower: 'a@b.com', unitId: 'sales', role: 'member' });
+    (d.saveUser as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('denied'));
+    await expect(acceptInvite(d, 'a@b.com', 'password123')).rejects.toThrow('denied');
+    expect(d.deleteAuthUser).toHaveBeenCalledTimes(1);
+    expect(d.deleteInvite).not.toHaveBeenCalled();
   });
 
   it('short password is rejected before any account is created', async () => {

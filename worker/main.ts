@@ -52,7 +52,7 @@ const deps: Deps = {
   // KNOWN RISK for Task 10/11: reads per 15-min run grow with projects, steps and sentReminders. Measure against
   // the 50K/day free quota before deploying; likely fix is pruning old sentReminders and skipping long-finished projects.
   loadOpenProjects: async () => (await db.collection('projects').get()).docs.map((d) => project(d.id, d.data())),
-  loadSteps: async (pid) => (await db.collection('steps').where('projectId', '==', pid).get()).docs.map((d) => step(d.id, d.data())),
+  loadSteps: async (pid) => (await db.collection(`projects/${pid}/steps`).get()).docs.map((d) => step(d.id, d.data())),
   loadSentKeys: async () => new Set((await db.collection('sentReminders').get()).docs.map((d) => d.id)),
   recordSent: async (key, at) => { await db.doc(`sentReminders/${key.replaceAll('/', '_')}`).set({ at: Timestamp.fromDate(at) }); },
   loadMembers: async (unitId) => (await db.collection('users').where('unitId', '==', unitId).get()).docs.map((d) => user(d.id, d.data())),

@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import type { Project } from './model';
-import { buildUnits } from './units';
-import { demoLogs, demoProjects, demoSteps } from './demo';
-import { useMemorySteps } from './data/steps';
+import type { AppUser, Project } from './model';
+import { db } from './firebase';
+import { logOut, useAuth } from './auth/firebaseAuth';
+import { SignIn } from './auth/SignIn';
+import { createInviteDoc, seedUnits } from './data/firestore';
+import { createProjectDoc, useFirestoreSteps, useLogsByStep, useProjects, useStepsByProject, useUnits } from './data/hooks';
 import { MemberHome } from './screens/MemberHome';
 import { ProjectDetail } from './screens/ProjectDetail';
 import { NewMicroProject } from './screens/NewMicroProject';
@@ -12,47 +14,102 @@ import { AssignProject } from './screens/AssignProject';
 import { InviteMember } from './screens/InviteMember';
 
 type View = { name: 'home' } | { name: 'project'; id: string } | { name: 'new-micro' }
-  | { name: 'admin' } | { name: 'admin-project'; id: string } | { name: 'assign' } | { name: 'invite' };
+  | { name: 'admin-project'; id: string } | { name: 'assign' } | { name: 'invite' };
 
-const units = buildUnits();
+const newId = () => crypto.randomUUID();
 
-function MemberProject({ project, onBack }: { project: Project; onBack: () => void }) {
-  const api = useMemorySteps({ projectId: project.id, unitId: project.unitId, uid: 'demo-member',
-    initial: demoSteps.filter((s) => s.projectId === project.id) });
+function MemberProject({ user, project, onBack }: { user: AppUser; project: Project; onBack: () => void }) {
+  const api = useFirestoreSteps(user, project);
   return <><button className="btn" onClick={onBack}>← กลับ</button><ProjectDetail project={project} api={api} /></>;
 }
 
-/** Preview shell with sample data. Real login and Firestore wiring come in later tasks. */
-export function App() {
-  const [mode, setMode] = useState<'member' | 'admin'>(location.pathname === '/admin' ? 'admin' : 'member');
-  const [view, setView] = useState<View>(mode === 'admin' ? { name: 'admin' } : { name: 'home' });
-  const [projects, setProjects] = useState<Project[]>(demoProjects);
-  const stepsByProject = Object.fromEntries(projects.map((p) => [p.id, demoSteps.filter((s) => s.projectId === p.id)]));
-  const mine = projects.filter((p) => p.unitId === 'branch-05');
-  const go = (m: 'member' | 'admin') => { setMode(m); setView(m === 'admin' ? { name: 'admin' } : { name: 'home' }); };
-  const find = (id: string) => projects.find((p) => p.id === id)!;
+function AdminProjectView({ user, project, steps, onBack }: { user: AppUser; project: Project; steps: import('./model').Step[]; onBack: () => void }) {
+  const logsByStep = useLogsByStep(user, project.id);
+  return <><button className="btn" onClick={onBack}>← กลับ</button><AdminProject project={project} steps={steps} logsByStep={logsByStep} /></>;
+}
+
+function Authed({ user }: { user: AppUser }) {
+  const isAdmin = user.role === 'admin';
+  const [view, setView] = useState<View>({ name: 'home' });
+  const [notice, setNotice] = useState('');
+  const projects = useProjects(user);
+  const { units, loaded } = useUnits();
+  const stepsByProject = useStepsByProject(user, projects);
+  const home = () => setView({ name: 'home' });
+  const find = (id: string) => projects.find((p) => p.id === id);
+
+  const body = (() => {
+    if (view.name === 'project') {
+      const p = find(view.id);
+      return p ? <MemberProject user={user} project={p} onBack={home} /> : null;
+    }
+    if (view.name === 'new-micro') {
+      return <NewMicroProject unitId={user.unitId ?? ''} uid={user.uid} makeId={newId}
+        onCreate={async (p) => { await createProjectDoc(db, p); home(); }} />;
+    }
+    if (view.name === 'admin-project') {
+      const p = find(view.id);
+      return p ? <AdminProjectView user={user} project={p} steps={stepsByProject[p.id] ?? []} onBack={home} /> : null;
+    }
+    if (view.name === 'assign') {
+      return <AssignProject units={units} adminUid={user.uid} makeId={newId}
+        onCreate={async (p) => { await createProjectDoc(db, p); home(); }} />;
+    }
+    if (view.name === 'invite') {
+      return <InviteMember units={units} onInvite={async (inv) => {
+        await createInviteDoc(db, inv as import('./model').Invite);
+        setNotice(`เชิญ ${inv.emailLower} แล้ว ให้เปิดแอปแล้วกด "รับคำเชิญ" เพื่อตั้งรหัสผ่าน`);
+        home();
+      }} />;
+    }
+    if (isAdmin) {
+      return <>
+        {loaded && units.length === 0 && (
+          <div className="card">
+            <p>ยังไม่มีหน่วยงานในระบบ (ตั้งค่าครั้งแรก)</p>
+            <button className="btn primary" onClick={() => void seedUnits(db)}>สร้างหน่วยงาน 19 หน่วย</button>
+          </div>
+        )}
+        <AdminOverview projects={projects} stepsByProject={stepsByProject} units={units}
+          onOpen={(id) => setView({ name: 'admin-project', id })} />
+        <div className="row">
+          <button className="btn" onClick={() => setView({ name: 'assign' })}>+ มอบหมายงาน</button>
+          <button className="btn" onClick={() => setView({ name: 'invite' })}>+ เชิญสมาชิก</button>
+        </div>
+      </>;
+    }
+    return <MemberHome projects={projects} stepsByProject={stepsByProject}
+      onOpen={(id) => setView({ name: 'project', id })} onNewMicro={() => setView({ name: 'new-micro' })} />;
+  })();
 
   return (
-    <main style={{ padding: 20, maxWidth: 520, margin: '0 auto' }}>
-      <div className="row" role="group" aria-label="มุมมองตัวอย่าง" style={{ marginBottom: 12 }}>
-        <span className="muted">ตัวอย่าง:</span>
-        <button className="btn" aria-pressed={mode === 'member'} onClick={() => go('member')}>สมาชิก (สาขา 05)</button>
-        <button className="btn" aria-pressed={mode === 'admin'} onClick={() => go('admin')}>Admin</button>
+    <>
+      <div className="row" style={{ justifyContent: 'space-between', marginBottom: 12 }}>
+        <span className="muted" style={{ fontSize: 13 }}>{user.email}{isAdmin ? ' · Admin' : ''}</span>
+        <button className="btn" onClick={() => void logOut()}>ออกจากระบบ</button>
       </div>
-      {view.name === 'home' && <MemberHome projects={mine} stepsByProject={stepsByProject}
-        onOpen={(id) => setView({ name: 'project', id })} onNewMicro={() => setView({ name: 'new-micro' })} />}
-      {view.name === 'project' && <MemberProject project={find(view.id)} onBack={() => setView({ name: 'home' })} />}
-      {view.name === 'new-micro' && <NewMicroProject unitId="branch-05" uid="demo-member"
-        onCreate={(p) => { setProjects([...projects, p]); setView({ name: 'home' }); }} />}
-      {view.name === 'admin' && <>
-        <AdminOverview projects={projects} stepsByProject={stepsByProject} units={units} onOpen={(id) => setView({ name: 'admin-project', id })} />
-        <div className="row"><button className="btn" onClick={() => setView({ name: 'assign' })}>+ มอบหมายงาน</button>
-          <button className="btn" onClick={() => setView({ name: 'invite' })}>+ เชิญสมาชิก</button></div></>}
-      {view.name === 'admin-project' && <><button className="btn" onClick={() => setView({ name: 'admin' })}>← กลับ</button>
-        <AdminProject project={find(view.id)} steps={stepsByProject[view.id] ?? []} logsByStep={demoLogs} /></>}
-      {view.name === 'assign' && <AssignProject units={units} adminUid="demo-admin"
-        onCreate={(p) => { setProjects([...projects, p]); setView({ name: 'admin' }); }} />}
-      {view.name === 'invite' && <InviteMember units={units} onInvite={() => setView({ name: 'admin' })} />}
+      {notice && <p role="status" className="card">{notice}</p>}
+      {view.name !== 'home' && !['project', 'admin-project'].includes(view.name) && (
+        <button className="btn" onClick={home}>← ยกเลิก</button>
+      )}
+      {body}
+    </>
+  );
+}
+
+export function App() {
+  const auth = useAuth();
+  return (
+    <main style={{ padding: 20, maxWidth: 520, margin: '0 auto' }}>
+      {auth.status === 'loading' && <p className="muted">กำลังโหลด…</p>}
+      {auth.status === 'out' && <SignIn />}
+      {auth.status === 'no-profile' && (
+        <div className="card">
+          <p>บัญชี {auth.email} ยังไม่ได้รับสิทธิ์ใช้งาน ให้ติดต่อ Admin เพื่อขอคำเชิญ</p>
+          <button className="btn" onClick={() => void logOut()}>ออกจากระบบ</button>
+        </div>
+      )}
+      {auth.status === 'in' && <Authed user={auth.user} />}
     </main>
   );
 }
