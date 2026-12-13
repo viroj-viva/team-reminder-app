@@ -1,4 +1,4 @@
-// Entry point run by GitHub Actions every 15 minutes. NOT covered by automated tests: it needs a real
+// Entry point run by GitHub Actions every 30 minutes on weekday office hours. NOT covered by automated tests: it needs a real
 // Firebase project and Telegram bot (checked by hand in Task 11). All logic it calls is tested in worker/__tests__.
 import { cert, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type DocumentData } from 'firebase-admin/firestore';
