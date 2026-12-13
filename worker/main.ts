@@ -7,7 +7,7 @@ import type { AppUser, Project, Step } from '../src/model';
 import { runReminderCycle, type Deps } from './run';
 import { createSender, processUpdates, telegramHttp, type LinkStore, type TgUpdate } from './telegram';
 import { sendPush, withoutTokens } from './push';
-import { describeError, parseServiceAccount } from './safe';
+import { describeError, parseServiceAccount, queryReads, READS_BUDGET_PER_RUN } from './safe';
 
 // Public repo => public logs: on any failure print only the error class and code, never message or stack.
 const fail = (e: unknown) => { console.error(`worker failed: ${describeError(e)}`); process.exit(1); };
@@ -18,6 +18,10 @@ const required = (k: string): string => { const v = process.env[k]; if (!v) thro
 const token = required('TELEGRAM_BOT_TOKEN');
 initializeApp({ credential: cert(parseServiceAccount(required('FIREBASE_SERVICE_ACCOUNT'))) });
 const db = getFirestore();
+
+// Counts only (no names or content): lets the run log show how close we are to the free read quota.
+let reads = 0;
+const counted = async <S extends { size: number }>(p: Promise<S>): Promise<S> => { const snap = await p; reads += queryReads(snap.size); return snap; };
 const messaging = getMessaging();
 const toDate = (v: unknown): Date => (v instanceof Timestamp ? v.toDate() : new Date(v as string));
 
@@ -32,7 +36,7 @@ const user = (id: string, d: DocumentData): AppUser => ({ uid: id, email: d.emai
 const linkStore: LinkStore = {
   put: async (code, rec) => { await db.doc(`linkCodes/${code}`).set(rec); },
   take: async (code) => db.runTransaction(async (tx) => {
-    const ref = db.doc(`linkCodes/${code}`); const snap = await tx.get(ref);
+    const ref = db.doc(`linkCodes/${code}`); const snap = await tx.get(ref); reads += 1;
     if (!snap.exists) return null;
     tx.delete(ref);
     return snap.data() as { uid: string; expiresAt: number };
@@ -44,6 +48,7 @@ const send = createSender({ http: telegramHttp(token), now: () => Date.now(), sl
 
 async function pollTelegram(now: Date) {
   const metaRef = db.doc('meta/telegram');
+  reads += 1;
   const offset = ((await metaRef.get()).data()?.offset as number | undefined) ?? 0;
   const res = await fetch(`https://api.telegram.org/bot${token}/getUpdates?offset=${offset}&timeout=0`);
   if (!res.ok) return;
@@ -57,12 +62,12 @@ const deps: Deps = {
   // Projects have no stored "done" flag (it is derived from steps), so all are read; finished ones yield no reminders.
   // KNOWN RISK for Task 10/11: reads per 15-min run grow with projects, steps and sentReminders. Measure against
   // the 50K/day free quota before deploying; likely fix is pruning old sentReminders and skipping long-finished projects.
-  loadOpenProjects: async () => (await db.collection('projects').get()).docs.map((d) => project(d.id, d.data())),
-  loadSteps: async (pid) => (await db.collection(`projects/${pid}/steps`).get()).docs.map((d) => step(d.id, d.data())),
-  loadSentKeys: async () => new Set((await db.collection('sentReminders').get()).docs.map((d) => d.id)),
+  loadOpenProjects: async () => (await counted(db.collection('projects').get())).docs.map((d) => project(d.id, d.data())),
+  loadSteps: async (pid) => (await counted(db.collection(`projects/${pid}/steps`).get())).docs.map((d) => step(d.id, d.data())),
+  loadSentKeys: async () => new Set((await counted(db.collection('sentReminders').get())).docs.map((d) => d.id)),
   recordSent: async (key, at) => { await db.doc(`sentReminders/${key.replaceAll('/', '_')}`).set({ at: Timestamp.fromDate(at) }); },
-  loadMembers: async (unitId) => (await db.collection('users').where('unitId', '==', unitId).get()).docs.map((d) => user(d.id, d.data())),
-  loadAdmins: async () => (await db.collection('users').where('role', '==', 'admin').get()).docs.map((d) => user(d.id, d.data())),
+  loadMembers: async (unitId) => (await counted(db.collection('users').where('unitId', '==', unitId).get())).docs.map((d) => user(d.id, d.data())),
+  loadAdmins: async () => (await counted(db.collection('users').where('role', '==', 'admin').get())).docs.map((d) => user(d.id, d.data())),
   sendTelegram: send,
   sendPush: async (u, title, body) => {
     const { invalidTokens } = await sendPush(messaging, u.fcmTokens ?? [], title, body);
@@ -73,4 +78,4 @@ const deps: Deps = {
 const now = new Date();
 await pollTelegram(now);
 const r = await runReminderCycle(now, deps);
-console.log(`reminders sent=${r.sent} failed=${r.failed}`);
+console.log(`reminders sent=${r.sent} failed=${r.failed} reads=${reads} budget=${READS_BUDGET_PER_RUN}${reads > READS_BUDGET_PER_RUN * 0.7 ? ' WARNING: over 70% of the per-run read budget' : ''}`);

@@ -1,7 +1,9 @@
 name: reminders
 on:
   schedule:
-    - cron: '*/15 * * * *'   # every 15 min; GitHub may start runs late
+    # 08:00-20:00 Bangkok (UTC+7), every 15 min; GitHub may start runs late. Keep in step with RUNS_PER_DAY in worker/safe.ts.
+    - cron: '*/15 1-12 * * *'
+    - cron: '0 13 * * *'
   workflow_dispatch: {}
 concurrency: { group: reminders, cancel-in-progress: false }
 jobs:

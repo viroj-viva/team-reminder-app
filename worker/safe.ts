@@ -12,3 +12,9 @@ export function describeError(e: unknown): string {
   const safeCode = typeof code === 'number' || (typeof code === 'string' && /^[A-Za-z0-9_./-]{1,40}$/.test(code)) ? ` code=${code}` : '';
   return `${e.name}${safeCode}`;
 }
+
+/** Firestore free quota: 50,000 reads a day, shared by every run (08:00-20:00 Bangkok, every 15 minutes). */
+export const RUNS_PER_DAY = 49;
+export const READS_BUDGET_PER_RUN = Math.floor(50_000 / RUNS_PER_DAY);
+/** A query that returns nothing is still billed as one read. */
+export const queryReads = (size: number): number => Math.max(1, size);
