@@ -3,7 +3,7 @@ import type { AppUser, Project } from './model';
 import { db } from './firebase';
 import { logOut, useAuth } from './auth/firebaseAuth';
 import { SignIn } from './auth/SignIn';
-import { createInviteDoc, createLinkCodeDoc, renameUnit, seedUnits } from './data/firestore';
+import { createInviteDoc, createLinkCodeDoc, deleteProjectWithSteps, renameUnit, seedUnits } from './data/firestore';
 import { createProjectDoc, useFirestoreSteps, useLogsByStep, useProjects, useStepsByProject, useUnits } from './data/hooks';
 import { MemberHome } from './screens/MemberHome';
 import { ProjectDetail } from './screens/ProjectDetail';
@@ -27,7 +27,8 @@ function MemberProject({ user, project, onBack }: { user: AppUser; project: Proj
 
 function AdminProjectView({ user, project, steps, onBack }: { user: AppUser; project: Project; steps: import('./model').Step[]; onBack: () => void }) {
   const logsByStep = useLogsByStep(user, project.id);
-  return <><button className="btn" onClick={onBack}>← กลับ</button><AdminProject project={project} steps={steps} logsByStep={logsByStep} /></>;
+  return <><button className="btn" onClick={onBack}>← กลับ</button><AdminProject project={project} steps={steps} logsByStep={logsByStep}
+    onDelete={async () => { await deleteProjectWithSteps(db, project.id); onBack(); }} /></>;
 }
 
 function Authed({ user }: { user: AppUser }) {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AdminOverview } from '../AdminOverview';
 import { AdminProject } from '../AdminProject';
 import { AssignProject } from '../AssignProject';
@@ -78,6 +78,50 @@ describe('AdminProject', () => {
     expect(within(rows[1]).getAllByRole('cell').map((c) => c.textContent)).toEqual(
       ['รอผลตรวจ', '⏳ รอต่างประเทศ', '1 วัน', '7 วัน', '8 วัน']);
     expect(screen.getByRole('img', { name: 'ความคืบหน้า 50%' })).toBeTruthy();
+  });
+});
+
+describe('AdminProject delete', () => {
+  const view = (onDelete?: () => Promise<void>) =>
+    render(<AdminProject project={project({ title: 'งานทดสอบ' })} steps={[]} logsByStep={{}} onDelete={onDelete} />);
+
+  it('shows no delete button unless an onDelete handler is given', () => {
+    view();
+    expect(screen.queryByRole('button', { name: 'ลบโปรเจกต์' })).toBeNull();
+  });
+
+  it('asks for a second confirmation and deletes nothing on the first click', () => {
+    const onDelete = vi.fn(async () => {});
+    view(onDelete);
+    fireEvent.click(screen.getByRole('button', { name: 'ลบโปรเจกต์' }));
+    expect(screen.getByRole('alert').textContent).toContain('ย้อนกลับไม่ได้');
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it('cancel closes the confirmation without deleting', () => {
+    const onDelete = vi.fn(async () => {});
+    view(onDelete);
+    fireEvent.click(screen.getByRole('button', { name: 'ลบโปรเจกต์' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ยกเลิก' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(onDelete).not.toHaveBeenCalled();
+  });
+
+  it('confirming calls onDelete exactly once', async () => {
+    const onDelete = vi.fn(async () => {});
+    view(onDelete);
+    fireEvent.click(screen.getByRole('button', { name: 'ลบโปรเจกต์' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ยืนยันลบ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ยืนยันลบ' })); // double tap while pending
+    await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows an error and stays on the page when the delete fails', async () => {
+    const onDelete = vi.fn(async () => { throw new Error('denied'); });
+    view(onDelete);
+    fireEvent.click(screen.getByRole('button', { name: 'ลบโปรเจกต์' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ยืนยันลบ' }));
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('ลบไม่สำเร็จ'));
   });
 });
 

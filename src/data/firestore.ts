@@ -71,6 +71,16 @@ export async function createProjectDoc(db: Firestore, p: Project): Promise<void>
   });
 }
 
+/** Admin deletes a project and all of its steps in one batch (a project's steps are a sub-collection and are not removed with it).
+ *  Step logs are append-only by design and stay behind; nothing lists them once the project is gone. */
+export async function deleteProjectWithSteps(db: Firestore, projectId: string): Promise<void> {
+  const steps = await getDocs(stepsCollection(db, projectId));
+  const batch = writeBatch(db);
+  steps.docs.forEach((s) => batch.delete(s.ref));
+  batch.delete(doc(db, 'projects', projectId));
+  await batch.commit();
+}
+
 export async function createInviteDoc(db: Firestore, invite: Invite): Promise<void> {
   await setDoc(doc(db, 'invites', invite.emailLower), invite);
 }

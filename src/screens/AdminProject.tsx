@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Project, Step, StepLog } from '../model';
 import { calcProgress } from '../logic/progress';
 import { stepDurations } from '../logic/stepTime';
@@ -7,11 +8,32 @@ import { formatDuration as fmt, STATUS_GLYPH, STATUS_LABEL } from '../format';
 /** Zero time shows a dash so untouched steps stay readable on a phone. */
 const formatDuration = (ms: number) => (ms === 0 ? '–' : fmt(ms));
 
-export function AdminProject({ project, steps, logsByStep, now = new Date() }: {
+/** Delete with a second confirmation. The button exists only when the caller (Admin view) passes onDelete. */
+function DeleteProject({ onDelete }: { onDelete: () => Promise<void> }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!asking) return <button className="btn" onClick={() => setAsking(true)}>ลบโปรเจกต์</button>;
+  const confirm = async () => {
+    if (busy) return;
+    setBusy(true); setFailed(false);
+    try { await onDelete(); } catch { setFailed(true); setBusy(false); }
+  };
+  return (
+    <div role="alert">
+      <p>{failed ? 'ลบไม่สำเร็จ ลองใหม่อีกครั้ง' : 'ลบโปรเจกต์นี้และทุกขั้นตอน ย้อนกลับไม่ได้'}</p>
+      <button className="btn primary" onClick={confirm} disabled={busy}>ยืนยันลบ</button>{' '}
+      <button className="btn" onClick={() => { setAsking(false); setFailed(false); }} disabled={busy}>ยกเลิก</button>
+    </div>
+  );
+}
+
+export function AdminProject({ project, steps, logsByStep, now = new Date(), onDelete }: {
   project: Project;
   steps: Step[];
   logsByStep: Record<string, StepLog[]>;
   now?: Date;
+  onDelete?: () => Promise<void>;
 }) {
   const ordered = [...steps].sort((a, b) => a.order - b.order);
   const rows = ordered.map((s) => ({ s, d: stepDurations(logsByStep[s.id] ?? [], now) }));
@@ -41,6 +63,7 @@ export function AdminProject({ project, steps, logsByStep, now = new Date() }: {
           ))}
         </tbody>
       </table>
+      {onDelete && <DeleteProject onDelete={onDelete} />}
     </section>
   );
 }

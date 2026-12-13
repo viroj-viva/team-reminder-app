@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, getDoc, getDocs, setDoc } from 'firebase/firestore';
 import {
-  createInviteDoc, createLinkCodeDoc, createProjectDoc, createStepDoc, logsQuery, projectsQuery, renameUnit, saveStepWrite, seedUnits,
+  createInviteDoc, createLinkCodeDoc, createProjectDoc, createStepDoc, deleteProjectWithSteps, logsQuery, projectsQuery, renameUnit, saveStepWrite, seedUnits,
   stepsCollection, stepsQuery, toLog, toProject, toStep,
 } from '../src/data/firestore';
 import { applyStatusChange } from '../src/data/steps';
@@ -107,5 +107,25 @@ describe('app data layer vs rules', () => {
       expect(snap.data()?.uid).toBe('mA');
     });
     await assertFails(createLinkCodeDoc(ctx(memberA), 'mB'));
+  });
+
+  it('Admin deletes a project together with all its steps; a member cannot', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      await createProjectDoc(db, project({ id: 'pDel' }));
+      await createStepDoc(db, step({ id: 'd1', projectId: 'pDel' }));
+      await createStepDoc(db, step({ id: 'd2', projectId: 'pDel', order: 2 }));
+      await createProjectDoc(db, project({ id: 'pKeep' }));
+      await createStepDoc(db, step({ id: 'k1', projectId: 'pKeep' }));
+    });
+    await assertFails(deleteProjectWithSteps(ctx(memberA), 'pDel'));
+    await assertSucceeds(deleteProjectWithSteps(ctx(admin), 'pDel'));
+    await env.withSecurityRulesDisabled(async (c) => {
+      const db = c.firestore();
+      expect((await getDoc(doc(db, 'projects', 'pDel'))).exists()).toBe(false);
+      expect((await getDocs(stepsCollection(db, 'pDel'))).size).toBe(0);
+      expect((await getDoc(doc(db, 'projects', 'pKeep'))).exists()).toBe(true);
+      expect((await getDocs(stepsCollection(db, 'pKeep'))).size).toBe(1);
+    });
   });
 });
