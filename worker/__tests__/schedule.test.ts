@@ -20,20 +20,24 @@ const bangkokTimes = crons.flatMap((c) => {
 }).sort((a, b) => a - b);
 
 describe('reminder schedule', () => {
-  it('runs only between 08:00 and 20:00 Bangkok time, inclusive, every 15 minutes', () => {
+  it('runs only between 08:00 and 18:00 Bangkok time, inclusive, every 30 minutes', () => {
     expect(bangkokTimes[0]).toBe(8 * 60);
-    expect(bangkokTimes.at(-1)).toBe(20 * 60);
-    for (let i = 1; i < bangkokTimes.length; i++) expect(bangkokTimes[i] - bangkokTimes[i - 1]).toBe(15);
+    expect(bangkokTimes.at(-1)).toBe(18 * 60);
+    for (let i = 1; i < bangkokTimes.length; i++) expect(bangkokTimes[i] - bangkokTimes[i - 1]).toBe(30);
+  });
+  it('runs Monday to Friday only (UTC and Bangkok are the same calendar day for these hours)', () => {
+    expect(crons.length).toBeGreaterThan(0);
+    for (const c of crons) expect(c.split(' ')[4]).toBe('1-5');
   });
   it('matches the run count the read budget assumes', () => {
     expect(bangkokTimes.length).toBe(RUNS_PER_DAY);
-    expect(RUNS_PER_DAY).toBe(49);
+    expect(RUNS_PER_DAY).toBe(21);
   });
 });
 
 describe('read budget', () => {
   it('splits the 50,000 free reads a day across the runs', () => {
-    expect(READS_BUDGET_PER_RUN).toBe(Math.floor(50_000 / 49));
+    expect(READS_BUDGET_PER_RUN).toBe(Math.floor(50_000 / 21));
   });
   it('an empty query still costs one read', () => {
     expect(queryReads(0)).toBe(1);
