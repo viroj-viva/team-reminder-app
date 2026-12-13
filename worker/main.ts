@@ -4,7 +4,7 @@ import { cert, initializeApp } from 'firebase-admin/app';
 import { getFirestore, Timestamp, type DocumentData } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import type { AppUser, Project, Step } from '../src/model';
-import { runReminderCycle, type Deps } from './run';
+import { runReminderCycle, sendHeartbeat, type Deps } from './run';
 import { createSender, processUpdates, telegramHttp, type LinkStore, type TgUpdate } from './telegram';
 import { sendPush, withoutTokens } from './push';
 import { describeError, parseServiceAccount, queryReads, READS_BUDGET_PER_RUN } from './safe';
@@ -78,4 +78,10 @@ const deps: Deps = {
 const now = new Date();
 await pollTelegram(now);
 const r = await runReminderCycle(now, deps);
+const heartbeatRef = db.doc('meta/heartbeat');
+await sendHeartbeat(now, {
+  ...deps,
+  lastHeartbeat: async () => { reads += 1; return (await heartbeatRef.get()).data()?.date ?? null; },
+  setHeartbeat: async (date) => { await heartbeatRef.set({ date }); },
+});
 console.log(`reminders sent=${r.sent} failed=${r.failed} reads=${reads} budget=${READS_BUDGET_PER_RUN}${reads > READS_BUDGET_PER_RUN * 0.7 ? ' WARNING: over 70% of the per-run read budget' : ''}`);

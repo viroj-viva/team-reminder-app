@@ -20,7 +20,7 @@ const shifted = (d: Date) => new Date(d.getTime() + BKK_OFFSET_MS);
 /** Bangkok calendar date as YYYY-MM-DD. */
 export const bangkokDate = (d: Date): string => shifted(d).toISOString().slice(0, 10);
 const dayNumber = (d: Date): number => Math.floor(shifted(d).getTime() / DAY_MS);
-const bangkokHour = (d: Date): number => shifted(d).getUTCHours();
+export const bangkokHour = (d: Date): number => shifted(d).getUTCHours();
 
 export function dueReminders(project: Project, steps: Step[], sent: SentLog, now: Date): Reminder[] {
   if (steps.length > 0 && steps.every((s) => s.status === 'done')) return [];

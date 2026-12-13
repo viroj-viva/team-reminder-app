@@ -1,5 +1,5 @@
 import type { AppUser, Project, Step } from '../src/model';
-import { dueReminders, type Reminder, type SentLog } from '../src/logic/reminders';
+import { bangkokDate, bangkokHour, dueReminders, REMIND_HOUR_BKK, type Reminder, type SentLog } from '../src/logic/reminders';
 import type { SendResult } from './telegram';
 
 export interface Deps {
@@ -26,7 +26,7 @@ export function reminderText(r: Reminder, p: Project, step?: Step): string {
 }
 
 /** Telegram first; if that is missing or not "ok", fall back to Web Push. Returns whether it reached the person. */
-async function deliver(deps: Deps, user: AppUser, text: string): Promise<boolean> {
+async function deliver(deps: Pick<Deps, 'sendTelegram' | 'sendPush'>, user: AppUser, text: string): Promise<boolean> {
   if (user.telegramChatId !== undefined && (await deps.sendTelegram(user.telegramChatId, text)) === 'ok') return true;
   if (user.fcmTokens && user.fcmTokens.length > 0) {
     try { await deps.sendPush(user, 'เตือนงาน', text); return true; } catch { return false; }
@@ -57,4 +57,27 @@ export async function runReminderCycle(now: Date, deps: Deps): Promise<{ sent: n
     }
   }
   return { sent: ok, failed };
+}
+
+export interface HeartbeatDeps extends Pick<Deps, 'loadAdmins' | 'sendTelegram' | 'sendPush'> {
+  /** Bangkok date (YYYY-MM-DD) of the last heartbeat that reached an Admin, or null. One small read per run. */
+  lastHeartbeat(): Promise<string | null>;
+  setHeartbeat(date: string): Promise<void>;
+}
+
+/**
+ * Once a day, from 09:00 Bangkok, tell the Admins the reminder system is alive. If the message stops
+ * arriving, the scheduled run has stopped (for example GitHub disabled it after 60 quiet days).
+ * Recorded only when at least one Admin was reached, so an undelivered heartbeat is retried next run.
+ */
+export async function sendHeartbeat(now: Date, deps: HeartbeatDeps): Promise<boolean> {
+  if (bangkokHour(now) < REMIND_HOUR_BKK) return false;
+  const today = bangkokDate(now);
+  if ((await deps.lastHeartbeat()) === today) return false;
+  const text = `ระบบเตือนงานทำงานปกติ (${today})`;
+  let reached = 0;
+  for (const admin of await deps.loadAdmins()) if (await deliver(deps, admin, text)) reached++;
+  if (reached === 0) return false;
+  await deps.setHeartbeat(today);
+  return true;
 }
