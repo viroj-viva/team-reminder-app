@@ -1,6 +1,7 @@
 :root{
   --bg:#050B14; --panel:#08141F; --accent:#22D3EE; --warning:#FCD34D; --ok:#34D399;
   --text:#E6F6FF; --muted:#8FA7BD; --track:#0E2A3F;
+  color-scheme:dark;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:'Noto Sans Thai',system-ui,sans-serif}
