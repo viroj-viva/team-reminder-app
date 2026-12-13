@@ -18,7 +18,8 @@ describe('TelegramLink', () => {
     fireEvent.click(screen.getByRole('button', { name: /ขอรหัส/ }));
     expect(await screen.findByText('ABCD2345')).toBeTruthy();
     expect(screen.getByRole('link', { name: /@plc_bot/ }).getAttribute('href')).toBe('https://t.me/plc_bot');
-    expect(screen.getByText(/15 นาที/)).toBeTruthy();
+    expect(screen.getByText(/ไม่เกิน 30 นาที ในเวลาทำการ/)).toBeTruthy();
+    expect(screen.queryByText(/15 นาที/)).toBeNull();
     expect(screen.getByText(/60 นาที/)).toBeTruthy();
   });
 

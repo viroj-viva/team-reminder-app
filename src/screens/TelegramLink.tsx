@@ -3,7 +3,7 @@ import { LINK_TTL_MS } from '../logic/linkCode';
 
 const TTL_MIN = LINK_TTL_MS / 60_000;
 
-/** Link the member's Telegram chat. The bot answers on the worker's next run (about every 15 minutes). */
+/** Link the member's Telegram chat. The bot answers on the worker's next run (every 30 minutes, Mon–Fri 08:00–18:00 Bangkok). */
 export function TelegramLink({ linked, botUsername, onCreateCode }: {
   linked: boolean;
   botUsername?: string;
@@ -38,7 +38,7 @@ export function TelegramLink({ linked, botUsername, onCreateCode }: {
             {botUsername ? <a href={`https://t.me/${botUsername}`} target="_blank" rel="noreferrer">@{botUsername}</a> : 'ของบริษัท'}{' '}
             ใน Telegram (รหัสใช้ได้ {TTL_MIN} นาที ใช้ได้ครั้งเดียว)
           </p>
-          <p className="muted">บอทจะยืนยันกลับภายในประมาณ 15 นาที ไม่ใช่ทันที</p>
+          <p className="muted">บอทจะยืนยันกลับไม่เกิน 30 นาที ในเวลาทำการ (จันทร์–ศุกร์ 08:00–18:00) ไม่ใช่ทันที</p>
         </>
       )}
     </section>
