@@ -89,3 +89,12 @@ describe('runReminderCycle', () => {
     expect(await runReminderCycle(now, s.deps)).toEqual({ sent: 0, failed: 1 });
   });
 });
+
+describe('reminderText for the Friday heads-up', () => {
+  it('names the due weekday and date (Bangkok)', async () => {
+    const { reminderText } = await import('../run');
+    const r = { projectId: 'p1', kind: 'friday_heads_up' as const, key: 'k' };
+    expect(reminderText(r, project({ title: 'ยื่นเอกสาร', dueAt: new Date('2026-12-20T16:30:00Z') }))).toBe('ครบกำหนดวันอาทิตย์ 20/12: ยื่นเอกสาร');
+    expect(reminderText(r, project({ title: 'ยื่นเอกสาร', dueAt: new Date('2026-12-21T16:30:00Z') }))).toBe('ครบกำหนดวันจันทร์ 21/12: ยื่นเอกสาร');
+  });
+});

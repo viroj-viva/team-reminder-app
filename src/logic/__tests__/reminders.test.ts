@@ -69,3 +69,29 @@ describe('waiting_followup', () => {
     expect(dueReminders(far, waiting(3), sent, new Date('2026-12-25T03:00:00Z'))).toEqual([]);
   });
 });
+
+describe('Friday heads-up (office closed Sat/Sun, worker runs Mon-Fri only)', () => {
+  // 2026-12-18 is a Friday. 09:30 Bangkok = 02:30 UTC.
+  const fri = new Date('2026-12-18T02:30:00Z');
+  const p = (dueUtc: string) => project({ createdAt: new Date('2026-12-10T03:00:00Z'), dueAt: new Date(dueUtc) });
+  const sent = new Set(['p1:assigned:2026-12-10']);
+  const run = (proj: ReturnType<typeof project>, now = fri, s = sent, steps = open) => kinds(dueReminders(proj, steps, s, now));
+
+  it('due Sunday → heads-up on Friday', () => expect(run(p('2026-12-20T16:30:00Z'))).toEqual(['friday_heads_up']));
+  it('due Monday → heads-up on Friday', () => expect(run(p('2026-12-21T16:30:00Z'))).toEqual(['friday_heads_up']));
+  it('due Saturday → only the normal day_before, no duplicate heads-up', () =>
+    expect(run(p('2026-12-19T16:30:00Z'))).toEqual(['day_before']));
+  it('due Tuesday or later → nothing yet', () => expect(run(p('2026-12-22T16:30:00Z'))).toEqual([]));
+  it('not on other weekdays: Thursday with a Sunday deadline stays quiet', () =>
+    expect(run(p('2026-12-20T16:30:00Z'), new Date('2026-12-17T02:30:00Z'))).toEqual([]));
+  it('not before 09:00 Bangkok on Friday', () =>
+    expect(run(p('2026-12-21T16:30:00Z'), new Date('2026-12-18T01:30:00Z'))).toEqual([]));
+  it('Friday 00:30 Bangkok (still Thursday in UTC) does not count as Friday-after-9', () =>
+    expect(run(p('2026-12-21T16:30:00Z'), new Date('2026-12-17T17:30:00Z'))).toEqual([]));
+  it('sent once per Friday', () =>
+    expect(run(p('2026-12-21T16:30:00Z'), fri, new Set([...sent, 'p1:friday_heads_up:2026-12-18']))).toEqual([]));
+  it('finished projects get nothing', () =>
+    expect(run(p('2026-12-21T16:30:00Z'), fri, sent, [step({ status: 'done' })])).toEqual([]));
+  it('an already overdue project gets the overdue reminder, not a heads-up', () =>
+    expect(run(p('2026-12-17T16:30:00Z'))).toEqual(['overdue_daily']));
+});

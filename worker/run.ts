@@ -1,5 +1,5 @@
 import type { AppUser, Project, Step } from '../src/model';
-import { bangkokDate, bangkokHour, dueReminders, REMIND_HOUR_BKK, type Reminder, type SentLog } from '../src/logic/reminders';
+import { bangkokDate, bangkokHour, bangkokWeekday, dueReminders, REMIND_HOUR_BKK, type Reminder, type SentLog } from '../src/logic/reminders';
 import type { SendResult } from './telegram';
 
 export interface Deps {
@@ -13,6 +13,8 @@ export interface Deps {
   sendPush(user: AppUser, title: string, body: string): Promise<void>;
 }
 
+const WEEKDAY_TH = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+
 export function reminderText(r: Reminder, p: Project, step?: Step): string {
   const t = p.title;
   switch (r.kind) {
@@ -21,6 +23,10 @@ export function reminderText(r: Reminder, p: Project, step?: Step): string {
     case 'due_day': return `วันนี้ครบกำหนด: ${t}`;
     case 'overdue_daily': return `เลยกำหนดแล้ว: ${t}`;
     case 'admin_escalation': return `งานเลยกำหนดเกิน 2 วัน (${p.unitId}): ${t}`;
+    case 'friday_heads_up': {
+      const [, month, day] = bangkokDate(p.dueAt).split('-');
+      return `ครบกำหนดวัน${WEEKDAY_TH[bangkokWeekday(p.dueAt)]} ${Number(day)}/${Number(month)}: ${t}`;
+    }
     case 'waiting_followup': return `ติดตามเรื่องที่รอต่างประเทศ: ${step?.title ?? ''} (${t})`;
   }
 }
